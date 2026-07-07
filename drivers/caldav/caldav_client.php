@@ -43,12 +43,13 @@ class caldav_client extends Sabre\DAV\Client
     public function __construct($uri, $user = null, $pass = null)
     {
 
-        // Include libvcalendar on demand ...
-        if(!class_exists("libvcalendar"))
-            require_once __DIR__ .'/../../../libcalendaring/libvcalendar.php';
-    
-    
-        $this->libvcal = new libvcalendar();
+        // libcalendaring >= 3.6 renamed/moved this class to lib/libcalendaring_vcalendar.php,
+        // autoloaded on demand. Require it explicitly rather than fatal on a missing class.
+        if (!class_exists('libcalendaring_vcalendar')) {
+            throw new Exception('caldav driver requires libcalendaring >= 3.6 (libcalendaring_vcalendar not found)');
+        }
+
+        $this->libvcal = new libcalendaring_vcalendar();
 
         $tokens = parse_url($uri);
         $this->base_uri = $tokens['scheme']."://".$tokens['host'].($tokens['port'] ? ":".$tokens['port'] : null);
