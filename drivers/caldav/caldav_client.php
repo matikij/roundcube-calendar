@@ -164,7 +164,12 @@ class caldav_client extends Sabre\DAV\Client
                 $vcal = $response[self::CLARK_CALDATA];
                 if(!$vcal)
                     continue;
+                // libcalendaring_vcalendar::import() appends to internal state instead of
+                // resetting it, so reusing $this->libvcal across paths without reset() can
+                // leak an earlier path's event onto a path whose own .ics has no VEVENT at all.
+                $this->libvcal->reset();
                 foreach ($this->libvcal->import($vcal) as $event) {
+                    $this->_restore_sensitivity($event, $vcal);
                     $events[$path] = $event;
                 }
             }
@@ -283,10 +288,15 @@ class caldav_client extends Sabre\DAV\Client
             // Temporarily disable error reporting since libvcal seems not checking array key properly.
             // TODO: Remove this todo if we could ensure that those errors come not from incomplete event properties.
             $err_rep = error_reporting(E_ERROR);
+            // avoid leaking VTIMEZONE blocks accumulated from earlier put_event() calls on
+            // this same client instance (see the matching reset() in get_events())
+            $this->libvcal->reset();
             $vcal = $this->libvcal->export(array($event));
             if (is_array($vcal))
                 $vcal = array_shift($vcal);
             error_reporting($err_rep);
+
+            $vcal = $this->_inject_sensitivity($vcal, $event);
 
             $response = $this->request('PUT', $path, $vcal, $headers);
 
@@ -349,6 +359,79 @@ class caldav_client extends Sabre\DAV\Client
             ), true, false);
         }
         return false;
+    }
+
+    /**
+     * libcalendaring_vcalendar (>= 3.6) no longer parses the iCalendar CLASS property into
+     * $event['sensitivity'] on import (dropped upstream when the class was renamed for 3.6.0 -
+     * confirmed absent from lib/libcalendaring_vcalendar.php, present in the legacy libvcalendar.php
+     * it replaces). Without this, private/confidential events synced from the CalDAV server would
+     * silently appear as public in Roundcube. Parse CLASS ourselves from the raw VEVENT.
+     *
+     * Only restores sensitivity for the master event, not per-exception overrides.
+     */
+    private function _restore_sensitivity(&$event, $vcal)
+    {
+        if (!empty($event['sensitivity']) || empty($event['uid'])) {
+            return;
+        }
+
+        try {
+            $vobject = Sabre\VObject\Reader::read(
+                $vcal,
+                Sabre\VObject\Reader::OPTION_FORGIVING | Sabre\VObject\Reader::OPTION_IGNORE_INVALID_LINES
+            );
+        }
+        catch (\Exception $e) {
+            return;
+        }
+
+        foreach ($vobject->getComponents() as $ve) {
+            if (($ve->name == 'VEVENT' || $ve->name == 'VTODO')
+                && (string) $ve->UID === (string) $event['uid']
+                && empty($ve->{'RECURRENCE-ID'})
+                && !empty($ve->CLASS)
+            ) {
+                $event['sensitivity'] = strtolower((string) $ve->CLASS);
+                break;
+            }
+        }
+    }
+
+    /**
+     * Counterpart to _restore_sensitivity(): libcalendaring_vcalendar (>= 3.6) no longer writes
+     * the CLASS property from $event['sensitivity'] on export, so private/confidential events
+     * would silently be pushed to the CalDAV server (and emailed to attendees via iTip) as fully
+     * public. Inject CLASS into the outgoing iCalendar payload ourselves.
+     *
+     * Applies the same sensitivity to every VEVENT/VTODO in the payload; does not distinguish
+     * per recurrence exception.
+     */
+    private function _inject_sensitivity($vcal, $event)
+    {
+        if (empty($event['sensitivity'])) {
+            return $vcal;
+        }
+
+        try {
+            $vobject = Sabre\VObject\Reader::read(
+                $vcal,
+                Sabre\VObject\Reader::OPTION_FORGIVING | Sabre\VObject\Reader::OPTION_IGNORE_INVALID_LINES
+            );
+        }
+        catch (\Exception $e) {
+            return $vcal;
+        }
+
+        $changed = false;
+        foreach ($vobject->getComponents() as $ve) {
+            if (($ve->name == 'VEVENT' || $ve->name == 'VTODO') && empty($ve->CLASS)) {
+                $ve->add('CLASS', strtoupper($event['sensitivity']));
+                $changed = true;
+            }
+        }
+
+        return $changed ? $vobject->serialize() : $vcal;
     }
 
     /**
