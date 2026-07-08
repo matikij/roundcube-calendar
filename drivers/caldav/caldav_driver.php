@@ -935,12 +935,14 @@ class caldav_driver extends calendar_driver
         // compose vcalendar-style recurrencue rule from structured data
         $rrule = !empty($event['recurrence']) ? libcalendaring::to_rrule($event['recurrence']) : '';
 
-        $sensitivity = strtolower($event['sensitivity']);
-        $free_busy   = strtolower($event['free_busy']);
+        $sensitivity = strtolower($event['sensitivity'] ?? '');
+        $free_busy   = strtolower($event['free_busy'] ?? '');
 
+        // free_busy/sensitivity are NOT NULL columns (default 0); fall back to that default
+        // when the imported event has no TRANSP/CLASS property (both are optional per RFC5545)
         $event['_recurrence'] = rtrim($rrule, ';');
-        $event['free_busy']   = isset($this->free_busy_map[$free_busy]) ? $this->free_busy_map[$free_busy] : null;
-        $event['sensitivity'] = isset($this->sensitivity_map[$sensitivity]) ? $this->sensitivity_map[$sensitivity] : null;
+        $event['free_busy']   = $this->free_busy_map[$free_busy] ?? 0;
+        $event['sensitivity'] = $this->sensitivity_map[$sensitivity] ?? 0;
         $event['all_day']     = !empty($event['allday']) ? 1 : 0;
 
         if ($event['free_busy'] == 'tentative') {

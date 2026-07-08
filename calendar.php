@@ -3555,7 +3555,7 @@ $("#rcmfd_new_category").keypress(function(event) {
                         // show me as free when declined (#1670)
                         if ($status == 'declined'
                             || (!empty($event['status']) && $event['status'] == 'CANCELLED')
-                            || $event_attendee['role'] == 'NON-PARTICIPANT'
+                            || (!empty($event_attendee) && $event_attendee['role'] == 'NON-PARTICIPANT')
                         ) {
                             $event['free_busy'] = 'free';
                         }
