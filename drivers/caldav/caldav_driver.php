@@ -2166,13 +2166,18 @@ else {
         if($updates)
         {
             list($updates, $synced_event_ids) = $updates;
-            $updated_event_ids = $this->_perform_updates($updates);
+            list($updated_event_ids, $found_event_ids) = $this->_perform_updates($updates);
 
-            // Delete events that are not in sync or updated.
+            // Delete events that are confirmed gone from the server: not in sync, not updated,
+            // AND not matched to any remote resource at all (found_event_ids). The third check
+            // matters - without it, any transient failure to re-fetch/apply a *known-existing*
+            // remote event's new data (etag mismatch, parse hiccup, ...) gets misread as "the
+            // event was deleted on the server" and silently deletes it locally instead.
             foreach($events as $event)
             {
                 if(array_search($event["id"], $updated_event_ids) === false && // No updated event
-                    array_search($event["id"], $synced_event_ids) === false) // No in-sync event
+                    array_search($event["id"], $synced_event_ids) === false && // No in-sync event
+                    array_search($event["id"], $found_event_ids) === false) // Not matched on server either
                 {
                     // Assume: Event not in sync and not updated, so delete!
                     $this->_db_remove_event($event, true);
@@ -2222,12 +2227,22 @@ else {
     private function _perform_updates($updates)
     {
         $event_ids = array();
+        // Events matched to a real remote resource by caldav_url (i.e. update["local_event"]
+        // is set), regardless of whether refreshing their data below actually succeeds. Matching
+        // means the event still exists on the server - a failed/incomplete refresh must never be
+        // treated as "not on the server anymore" by the caller, or it will delete a live event.
+        $found_ids = array();
 
         $num_created = 0;
         $num_updated = 0;
 
         foreach($updates as $update)
         {
+            if (isset($update["local_event"]))
+            {
+                array_push($found_ids, $update["local_event"]["id"]);
+            }
+
             if(is_null($update['remote_event']))
             {
                 self::debug_log("No remote_event in update: ".print_r($update, true));
@@ -2294,7 +2309,7 @@ else {
         }
 
         self::debug_log("Created $num_created new events, updated $num_updated event.");
-        return $event_ids;
+        return array($event_ids, $found_ids);
     }
 
     /**

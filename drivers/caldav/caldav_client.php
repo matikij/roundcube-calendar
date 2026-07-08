@@ -116,12 +116,20 @@ class caldav_client extends Sabre\DAV\Client
             $arr = $this->prop_report($this->path, array(self::CLARK_GETETAG), $event_urls);
             foreach ($arr as $path => $data)
             {
+                // A PROPFIND without explicit $event_urls (Depth: 1) also returns the calendar
+                // collection itself alongside its child event resources. It has no getetag we
+                // care about here, but treat it as a hard skip regardless: the collection is
+                // never a candidate "event", and letting it leak downstream causes callers to
+                // wrongly treat it as a new/changed event with no calendar-data of its own.
+                if (rtrim($path, '/') === rtrim($this->path, '/'))
+                    continue;
+
                 // Some caldav server return an empty calendar as event where etag is missing. Skip this!
-                if($data[self::CLARK_GETETAG])
+                if(!empty($data[self::CLARK_GETETAG]))
                 {
                     array_push($etags, array(
                        "url" => $path,
-                       "etag" => str_replace('"', null, $data[self::CLARK_GETETAG])
+                       "etag" => str_replace('"', '', $data[self::CLARK_GETETAG])
                     ));
                 }
             }
