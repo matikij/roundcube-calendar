@@ -1128,7 +1128,7 @@ class caldav_driver extends calendar_driver
                     break;
 
                 // stop adding events for inifinite recurrence after 20 years
-                if (++$count > 999 || (!$recurrence->recurEnd && !$recurrence->recurCount && $next_start->format('Y') > date('Y') + 20))
+                if (++$count > 999 || (empty($event['recurrence']['UNTIL']) && empty($event['recurrence']['COUNT']) && $next_start->format('Y') > date('Y') + 20))
                     break;
             }
 
