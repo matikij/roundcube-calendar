@@ -26,9 +26,6 @@ require_once realpath(__DIR__ . '/../../libcalendaring/lib/libcalendaring_recurr
  */
 class calendar_recurrence extends libcalendaring_recurrence
 {
-    private $event;
-    private $duration;
-
     /**
      * Default constructor
      *
@@ -37,53 +34,9 @@ class calendar_recurrence extends libcalendaring_recurrence
      */
     function __construct($cal, $event)
     {
-        parent::__construct($cal->lib);
-
-        $this->event = $event;
-
-        if (is_object($event['start']) && is_object($event['end'])) {
-            $this->duration = $event['start']->diff($event['end']);
-        }
-
+        // must be set before parent::__construct() computes duration/calls init()
         $event['start']->_dateonly = !empty($event['allday']);
 
-        $this->init($event['recurrence'], $event['start']);
-    }
-
-    /**
-     * Alias of libcalendaring_recurrence::next()
-     *
-     * @return mixed DateTime object or False if recurrence ended
-     */
-    public function next_start()
-    {
-        return $this->next();
-    }
-
-    /**
-     * Get the next recurring instance of this event
-     *
-     * @return mixed Array with event properties or False if recurrence ended
-     */
-    public function next_instance()
-    {
-        if ($next_start = $this->next()) {
-            $next = $this->event;
-            $next['start'] = $next_start;
-
-            if ($this->duration) {
-                $next['end'] = clone $next_start;
-                $next['end']->add($this->duration);
-            }
-
-            $next['recurrence_date'] = clone $next_start;
-            $next['_instance'] = libcalendaring::recurrence_instance_identifier($next, $this->event['allday']);
-
-            unset($next['_formatobj']);
-
-            return $next;
-        }
-
-        return false;
+        parent::__construct($cal->lib, $event);
     }
 }

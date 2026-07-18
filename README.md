@@ -47,11 +47,15 @@ So I decided to ditch the "multiple driver" support (which isnt used anywway) an
    - Calendars can be created and deleted directly at the CalDAV source.
 - ics support included.
 
-### Why does this need a fork of libcalendaring?
-The original libcalendaring still uses sabre/vobject 3.5.3
-In order to be compatible with other plugins (and because version 3.5.3 is ancient), I updated it to version 4.1.5
-The problem is, that sabre/vobject makes use of DateTimeImmutable which libcalendaring does not expect.
-It only needs minor changes to account for that, but unfortunately the roundcube-project does not accept pull requests...
+### Why did this used to need a fork of libcalendaring?
+Historically, the original libcalendaring still used sabre/vobject 3.5.3. In order to be compatible
+with other plugins (and because version 3.5.3 was ancient), a fork bumped it to 4.1.5. The problem was
+that sabre/vobject makes use of DateTimeImmutable which libcalendaring did not expect, needing minor
+changes to account for that, and at the time the roundcube-project was not accepting pull requests.
+
+Upstream libcalendaring has since caught up (it now requires sabre/vobject ~4.5.1 and has its own PHP 8
+fixes as of 3.6.0), so this plugin now depends on a current `kolab/libcalendaring` directly instead of
+carrying a fork.
 
 ### Installation
 I havent published this as a plugin yet, so you have to instruct composer to install directly from github. Run the following commands in the roundcubemail folder
@@ -60,9 +64,10 @@ I havent published this as a plugin yet, so you have to instruct composer to ins
 cd /pathTo/roundcubemail
 
 composer config repositories.calendar vcs https://github.com/JodliDev/calendar
-composer config repositories.libcalendaring vcs https://github.com/JodliDev/libcalendaring
 composer config minimum-stability dev
 composer require kolab/calendar
 
 bin/initdb.sh --dir=plugins/calendar/drivers/caldav/SQL
 ```
+
+Make sure a current `kolab/libcalendaring` (>=3.6.0) is required in your roundcubemail's own `composer.json`.

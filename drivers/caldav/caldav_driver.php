@@ -935,12 +935,14 @@ class caldav_driver extends calendar_driver
         // compose vcalendar-style recurrencue rule from structured data
         $rrule = !empty($event['recurrence']) ? libcalendaring::to_rrule($event['recurrence']) : '';
 
-        $sensitivity = strtolower($event['sensitivity']);
-        $free_busy   = strtolower($event['free_busy']);
+        $sensitivity = strtolower($event['sensitivity'] ?? '');
+        $free_busy   = strtolower($event['free_busy'] ?? '');
 
+        // free_busy/sensitivity are NOT NULL columns (default 0); fall back to that default
+        // when the imported event has no TRANSP/CLASS property (both are optional per RFC5545)
         $event['_recurrence'] = rtrim($rrule, ';');
-        $event['free_busy']   = isset($this->free_busy_map[$free_busy]) ? $this->free_busy_map[$free_busy] : null;
-        $event['sensitivity'] = isset($this->sensitivity_map[$sensitivity]) ? $this->sensitivity_map[$sensitivity] : null;
+        $event['free_busy']   = $this->free_busy_map[$free_busy] ?? 0;
+        $event['sensitivity'] = $this->sensitivity_map[$sensitivity] ?? 0;
         $event['all_day']     = !empty($event['allday']) ? 1 : 0;
 
         if ($event['free_busy'] == 'tentative') {
@@ -1126,7 +1128,7 @@ class caldav_driver extends calendar_driver
                     break;
 
                 // stop adding events for inifinite recurrence after 20 years
-                if (++$count > 999 || (!$recurrence->recurEnd && !$recurrence->recurCount && $next_start->format('Y') > date('Y') + 20))
+                if (++$count > 999 || (empty($event['recurrence']['UNTIL']) && empty($event['recurrence']['COUNT']) && $next_start->format('Y') > date('Y') + 20))
                     break;
             }
 
@@ -2164,13 +2166,18 @@ else {
         if($updates)
         {
             list($updates, $synced_event_ids) = $updates;
-            $updated_event_ids = $this->_perform_updates($updates);
+            list($updated_event_ids, $found_event_ids) = $this->_perform_updates($updates);
 
-            // Delete events that are not in sync or updated.
+            // Delete events that are confirmed gone from the server: not in sync, not updated,
+            // AND not matched to any remote resource at all (found_event_ids). The third check
+            // matters - without it, any transient failure to re-fetch/apply a *known-existing*
+            // remote event's new data (etag mismatch, parse hiccup, ...) gets misread as "the
+            // event was deleted on the server" and silently deletes it locally instead.
             foreach($events as $event)
             {
                 if(array_search($event["id"], $updated_event_ids) === false && // No updated event
-                    array_search($event["id"], $synced_event_ids) === false) // No in-sync event
+                    array_search($event["id"], $synced_event_ids) === false && // No in-sync event
+                    array_search($event["id"], $found_event_ids) === false) // Not matched on server either
                 {
                     // Assume: Event not in sync and not updated, so delete!
                     $this->_db_remove_event($event, true);
@@ -2220,12 +2227,22 @@ else {
     private function _perform_updates($updates)
     {
         $event_ids = array();
+        // Events matched to a real remote resource by caldav_url (i.e. update["local_event"]
+        // is set), regardless of whether refreshing their data below actually succeeds. Matching
+        // means the event still exists on the server - a failed/incomplete refresh must never be
+        // treated as "not on the server anymore" by the caller, or it will delete a live event.
+        $found_ids = array();
 
         $num_created = 0;
         $num_updated = 0;
 
         foreach($updates as $update)
         {
+            if (isset($update["local_event"]))
+            {
+                array_push($found_ids, $update["local_event"]["id"]);
+            }
+
             if(is_null($update['remote_event']))
             {
                 self::debug_log("No remote_event in update: ".print_r($update, true));
@@ -2292,7 +2309,7 @@ else {
         }
 
         self::debug_log("Created $num_created new events, updated $num_updated event.");
-        return $event_ids;
+        return array($event_ids, $found_ids);
     }
 
     /**
