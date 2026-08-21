@@ -1,8 +1,8 @@
 -- changing table format and dropping foreign keys is needed for some versions of MySQL
 ALTER TABLE `calendars` DROP FOREIGN KEY `fk_calendars_user_id`;
-ALTER TABLE `events` DROP FOREIGN KEY`fk_events_calendar_id`;
-ALTER TABLE `attachments` DROP FOREIGN KEY`fk_attachments_event_id`;
-ALTER TABLE `itipinvitations` DROP FOREIGN KEY`fk_itipinvitations_user_id`;
+ALTER TABLE `events` DROP FOREIGN KEY `fk_events_calendar_id`;
+ALTER TABLE `attachments` DROP FOREIGN KEY `fk_attachments_event_id`;
+ALTER TABLE `itipinvitations` DROP FOREIGN KEY `fk_itipinvitations_user_id`;
 
 ALTER TABLE `calendars` ROW_FORMAT=DYNAMIC;
 ALTER TABLE `events` ROW_FORMAT=DYNAMIC;

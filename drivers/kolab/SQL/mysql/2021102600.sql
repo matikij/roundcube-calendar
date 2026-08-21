@@ -1,6 +1,6 @@
 -- changing table format and dropping foreign keys is needed for some versions of MySQL
 ALTER TABLE `kolab_alarms` DROP FOREIGN KEY `fk_kolab_alarms_user_id`;
-ALTER TABLE `itipinvitations` DROP FOREIGN KEY`fk_itipinvitations_user_id`;
+ALTER TABLE `itipinvitations` DROP FOREIGN KEY `fk_itipinvitations_user_id`;
 
 ALTER TABLE `kolab_alarms` ROW_FORMAT=DYNAMIC;
 ALTER TABLE `itipinvitations` ROW_FORMAT=DYNAMIC;
