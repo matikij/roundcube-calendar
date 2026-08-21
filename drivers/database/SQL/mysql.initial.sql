@@ -81,4 +81,5 @@ CREATE TABLE IF NOT EXISTS `itipinvitations` (
     REFERENCES `users`(`user_id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ROW_FORMAT=DYNAMIC ENGINE=INNODB CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
+DELETE FROM `system` WHERE `name` = 'calendar-database-version';
 INSERT INTO `system` (`name`, `value`) VALUES ('calendar-database-version', '2021102600');
