@@ -349,6 +349,7 @@ class caldav_driver extends kolab_driver
         $id = $this->storage->folder_update($prop);
 
         if ($id === false) {
+            $this->last_error = $this->storage::$last_error;
             return false;
         }
 
@@ -373,7 +374,12 @@ class caldav_driver extends kolab_driver
             $prop['type']   = 'event';
             $prop['alarms'] = !empty($prop['showalarms']);
 
-            return $this->storage->folder_update($prop) !== false;
+            if ($this->storage->folder_update($prop) === false) {
+                $this->last_error = $this->storage::$last_error;
+                return false;
+            }
+
+            return true;
         }
 
         // fallback to local prefs for special calendars
