@@ -2997,6 +2997,9 @@ function rcube_calendar_ui(settings)
         fc.fullCalendar('removeEventSource', this.calendars[id]);
         $('#edit-calendar option[value="'+id+'"]').remove();
         delete this.calendars[id];
+        // init_calendars() iterates rcmail.env.calendars, so it has to go from there too
+        // or the deleted calendar can be picked as the selected one below
+        delete rcmail.env.calendars[id];
       }
 
       if (this.selected_calendar == id) {
@@ -3507,7 +3510,11 @@ function rcube_calendar_ui(settings)
 
     this.init_calendars = function(refresh)
     {
-      var id, cal, active;
+      // Note: 'selected' is tracked separately from 'refresh'. Clearing 'refresh' here to
+      // mean "a calendar has been selected" would also re-enable the block above for every
+      // remaining calendar, registering their event sources a second time and rendering
+      // every event twice until the page is reloaded.
+      var id, cal, active, selected = false;
 
       for (id in rcmail.env.calendars) {
         cal = rcmail.env.calendars[id];
@@ -3527,11 +3534,11 @@ function rcube_calendar_ui(settings)
           }
         }
 
-        if (cal.editable && (!this.selected_calendar || refresh)) {
+        if (cal.editable && (!this.selected_calendar || (refresh && !selected))) {
           this.selected_calendar = id;
-          if (refresh) {
+          if (refresh && !selected) {
             this.select_calendar(id);
-            refresh = false;
+            selected = true;
           }
         }
       }
