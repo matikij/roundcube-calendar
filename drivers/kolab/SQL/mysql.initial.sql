@@ -31,7 +31,10 @@ CREATE TABLE IF NOT EXISTS `itipinvitations` (
 DELETE FROM `system` WHERE `name` = 'calendar-kolab-version';
 INSERT INTO `system` (`name`, `value`) VALUES ('calendar-kolab-version', '2021102600');
 
--- db_update() composes its key from the package name (kolab/calendar -> 'calendar'),
--- so this is the row upgrades actually read; the driver-qualified row above is never read back.
+-- The driver-qualified row above is what UPGRADING's manual invocation reads:
+--   updatedb.sh --package=calendar-<driver> --dir=../plugins/calendar/drivers/<driver>/SQL
+-- roundcube/plugin-installer instead derives the package name by stripping the
+-- vendor (kolab/calendar -> 'calendar'), so the composer path reads this row.
+-- Both are needed; otherwise one of the two upgrade paths replays every delta.
 DELETE FROM `system` WHERE `name` = 'calendar-version';
 INSERT INTO `system` (`name`, `value`) VALUES ('calendar-version', '2021102600');
