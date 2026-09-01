@@ -53,7 +53,11 @@ class caldav_driver extends kolab_driver
 
         // Initialize the CalDAV storage
         $url = $this->rc->config->get('calendar_caldav_server', 'http://localhost');
-        $this->storage = new kolab_storage_dav($url);
+        $this->storage = new kolab_storage_dav($url, [
+            // Properties of that server, not of this install: a server that does not
+            // implement the Kolab extensions refuses a PROPPATCH carrying them
+            'kolab_extensions' => (bool) $this->rc->config->get('calendar_caldav_kolab_extensions', true),
+        ]);
 
         $this->cal->register_action('push-freebusy', [$this, 'push_freebusy']);
         $this->cal->register_action('calendar-acl', [$this, 'calendar_acl']);

@@ -38,6 +38,13 @@ $config['calendar_driver'] = "database";
 //   Kolab: http://localhost/iRony/
 $config['calendar_caldav_server'] = "http://localhost";
 
+// Whether the CalDAV server above implements the Kolab-specific DAV folder
+// properties (e.g. {Kolab:}alarms, which backs the calendar's "show alarms"
+// setting). Set to false for servers that do not - SOGo answers
+// "403 Property '{Kolab:}alarms' cannot be set" - to stop sending them.
+// Only the property is affected; calendar names and colors are unrelated.
+$config['calendar_caldav_kolab_extensions'] = true;
+
 // default calendar view (agendaDay, agendaWeek, month)
 $config['calendar_default_view'] = "agendaWeek";
 
